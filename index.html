@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wild Five Poker</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: radial-gradient(ellipse at center, #1a5c2a 0%, #0d3518 60%, #071a0c 100%);
+  color: #e8e8e8;
+  min-height: 100vh;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+/* ===== TOP BAR ===== */
+.top-bar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 24px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.2) 100%);
+  border-bottom: 2px solid rgba(212,175,55,0.4);
+}
+.top-bar h1 {
+  font-size: 1.6em; font-weight: 700;
+  background: linear-gradient(180deg, #ffd700 0%, #b8860b 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 2px;
+}
+.balance-display {
+  font-size: 1.3em; font-weight: 600; color: #ffd700;
+  text-shadow: 0 0 8px rgba(255,215,0,0.4);
+}
+.balance-display span { color: #fff; }
+.btn-help {
+  background: linear-gradient(180deg, #b8860b, #8b6508);
+  color: #fff; border: 1px solid #ffd700; border-radius: 50%;
+  width: 36px; height: 36px; font-size: 1.2em; font-weight: 700;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-help:hover { background: linear-gradient(180deg, #daa520, #b8860b); transform: scale(1.1); }
+
+/* ===== TABLE AREA ===== */
+.table-area {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 16px 10px 10px;
+  min-height: calc(100vh - 56px);
+}
+
+/* ===== CARD STYLES ===== */
+.hand-area {
+  display: flex; gap: 10px; justify-content: center;
+  margin: 8px 0; min-height: 140px; align-items: center;
+}
+
+/* 3D flip container */
+.card-flip-container {
+  width: 95px; height: 135px; perspective: 600px;
+}
+.card-flip-inner {
+  position: relative; width: 100%; height: 100%;
+  transition: transform 0.5s ease-in-out;
+  transform-style: preserve-3d;
+}
+.card-flip-inner.flipped { transform: rotateY(180deg); }
+.card-flip-front, .card-flip-back {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  backface-visibility: hidden; border-radius: 8px;
+}
+.card-flip-front { z-index: 2; transform: rotateY(180deg); }
+.card-flip-back {
+  background: linear-gradient(135deg, #1a237e 0%, #283593 50%, #1a237e 100%);
+  border: 2px solid #3949ab;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 2px 3px 10px rgba(0,0,0,0.5);
+}
+.card-flip-back::after {
+  content: '\2666'; font-size: 36px; color: rgba(255,255,255,0.15);
+}
+
+.card {
+  width: 95px; height: 135px; border-radius: 8px;
+  background: #fff; color: #333;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 6px 8px; font-size: 14px; position: relative;
+  box-shadow: 2px 3px 10px rgba(0,0,0,0.5), inset 0 0 20px rgba(0,0,0,0.03);
+  transition: transform 0.25s, box-shadow 0.25s;
+  cursor: default;
+}
+.card.face-down {
+  background: linear-gradient(135deg, #1a237e 0%, #283593 50%, #1a237e 100%);
+  border: 2px solid #3949ab;
+  color: transparent;
+}
+.card.face-down .card-top,
+.card.face-down .card-center,
+.card.face-down .card-bottom { visibility: hidden; }
+.card.face-down::after {
+  content: '\2666'; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%); font-size: 36px;
+  color: rgba(255,255,255,0.15); visibility: visible;
+}
+.card.red { color: #c62828; }
+.card.black { color: #212121; }
+.card.joker-card {
+  background: linear-gradient(135deg, #4a148c 0%, #6a1b9a 30%, #4a148c 60%, #ffd700 100%);
+  color: #ffd700; border: 2px solid #ffd700;
+}
+.card.joker-card .card-center { font-size: 36px; }
+.card .card-top { text-align: left; font-weight: 700; line-height: 1.1; }
+.card .card-center {
+  flex: 1; display: flex; align-items: center;
+  justify-content: center; font-size: 32px;
+}
+.card .card-bottom {
+  text-align: right; font-weight: 700; line-height: 1.1;
+  transform: rotate(180deg);
+}
+.card.selectable { cursor: pointer; }
+.card.selectable:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 8px 20px rgba(255,215,0,0.4);
+}
+.card.selected {
+  transform: translateY(-16px);
+  box-shadow: 0 10px 25px rgba(255,0,0,0.5);
+  outline: 3px solid #ff1744;
+}
+.card.dealing { animation: dealIn 0.4s ease-out both; }
+@keyframes dealIn {
+  from { opacity: 0; transform: translateY(-60px) scale(0.7); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ===== LABELS ===== */
+.section-label {
+  font-size: 0.85em; color: rgba(255,255,255,0.6);
+  text-transform: uppercase; letter-spacing: 2px;
+  margin: 4px 0 2px; font-weight: 600;
+}
+.hand-name {
+  font-size: 1.05em; color: #ffd700; font-weight: 600;
+  min-height: 1.3em;
+  text-shadow: 0 0 6px rgba(255,215,0,0.3);
+}
+
+/* ===== BETTING PANEL ===== */
+.betting-panel {
+  display: flex; flex-wrap: wrap; gap: 16px; justify-content: center;
+  background: rgba(0,0,0,0.35); border-radius: 12px;
+  padding: 16px 24px; margin: 10px 0;
+  border: 1px solid rgba(212,175,55,0.25);
+}
+.bet-group {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 4px;
+}
+.bet-group label {
+  font-size: 0.8em; color: rgba(255,255,255,0.7);
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.bet-controls { display: flex; align-items: center; gap: 6px; }
+.bet-controls button {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: linear-gradient(180deg, #555, #333); color: #fff;
+  border: 1px solid #777; font-size: 1.1em; font-weight: 700;
+  cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.bet-controls button:hover {
+  background: linear-gradient(180deg, #777, #555);
+}
+.bet-amount {
+  width: 70px; text-align: center; font-size: 1.1em; font-weight: 700;
+  background: rgba(0,0,0,0.5); color: #ffd700;
+  border: 1px solid rgba(212,175,55,0.4);
+  border-radius: 6px; padding: 4px 6px;
+}
+
+/* ===== ACTION BUTTONS ===== */
+.actions {
+  display: flex; gap: 12px; justify-content: center;
+  margin: 10px 0; flex-wrap: wrap;
+}
+.btn {
+  padding: 10px 28px; border-radius: 8px; font-size: 1em;
+  font-weight: 700; cursor: pointer; border: 2px solid transparent;
+  transition: all 0.2s; text-transform: uppercase; letter-spacing: 1px;
+}
+.btn:disabled {
+  opacity: 0.4; cursor: not-allowed; filter: grayscale(0.5);
+}
+.btn-deal {
+  background: linear-gradient(180deg, #ffd700, #b8860b);
+  color: #1a1a1a; border-color: #ffd700;
+}
+.btn-deal:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe44d, #daa520);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(255,215,0,0.4);
+}
+.btn-play {
+  background: linear-gradient(180deg, #2e7d32, #1b5e20);
+  color: #fff; border-color: #4caf50;
+}
+.btn-play:hover:not(:disabled) {
+  background: linear-gradient(180deg, #43a047, #2e7d32);
+  transform: translateY(-2px);
+}
+.btn-fold {
+  background: linear-gradient(180deg, #c62828, #b71c1c);
+  color: #fff; border-color: #ef5350;
+}
+.btn-fold:hover:not(:disabled) {
+  background: linear-gradient(180deg, #e53935, #c62828);
+  transform: translateY(-2px);
+}
+.btn-confirm {
+  background: linear-gradient(180deg, #1565c0, #0d47a1);
+  color: #fff; border-color: #42a5f5;
+}
+.btn-confirm:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1e88e5, #1565c0);
+  transform: translateY(-2px);
+}
+.btn-next {
+  background: linear-gradient(180deg, #ffd700, #b8860b);
+  color: #1a1a1a; border-color: #ffd700;
+}
+.btn-next:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe44d, #daa520);
+  transform: translateY(-2px);
+}
+
+/* ===== MESSAGE AREA ===== */
+.message-area {
+  text-align: center; font-size: 1.1em; min-height: 2.6em;
+  color: #fff; padding: 6px 0;
+}
+.message-area .highlight { color: #ffd700; font-weight: 700; }
+.message-area .win { color: #4caf50; }
+.message-area .lose { color: #ef5350; }
+
+/* ===== RESULTS PANEL ===== */
+.results-panel {
+  background: rgba(0,0,0,0.45); border-radius: 10px;
+  padding: 12px 20px; margin: 8px 0;
+  border: 1px solid rgba(212,175,55,0.2);
+  display: none; min-width: 320px;
+}
+.results-panel.show {
+  display: block;
+  animation: fadeIn 0.4s ease;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.result-row {
+  display: flex; justify-content: space-between;
+  padding: 3px 0; font-size: 0.95em;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+}
+.result-row:last-child { border-bottom: none; }
+.result-row .label { color: rgba(255,255,255,0.7); }
+.result-row .value { font-weight: 700; }
+.result-row .value.positive { color: #4caf50; }
+.result-row .value.negative { color: #ef5350; }
+.result-row .value.push { color: #ffc107; }
+.result-total {
+  display: flex; justify-content: space-between;
+  padding: 6px 0 0; font-size: 1.1em; font-weight: 700;
+  border-top: 2px solid rgba(212,175,55,0.3);
+  margin-top: 4px;
+}
+
+/* ===== BET DISPLAY CHIPS ===== */
+.bet-display {
+  display: flex; gap: 20px; justify-content: center;
+  margin: 4px 0; flex-wrap: wrap;
+}
+.chip {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 2px;
+}
+.chip-icon {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75em; font-weight: 700; color: #fff;
+  border: 3px dashed rgba(255,255,255,0.5);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+}
+.chip-ante  { background: radial-gradient(circle, #e53935, #b71c1c); }
+.chip-bonus { background: radial-gradient(circle, #1e88e5, #0d47a1); }
+.chip-play  { background: radial-gradient(circle, #43a047, #1b5e20); }
+.chip-wild5 { background: radial-gradient(circle, #8e24aa, #4a148c); }
+.chip-wild7 { background: radial-gradient(circle, #f57c00, #e65100); }
+.chip-label {
+  font-size: 0.7em; color: rgba(255,255,255,0.6);
+  text-transform: uppercase;
+}
+.chip-value { font-size: 0.85em; color: #ffd700; font-weight: 600; }
+
+/* ===== COMMUNITY ===== */
+.community-area {
+  display: flex; gap: 10px; justify-content: center;
+  align-items: center; margin: 4px 0; min-height: 50px;
+}
+.community-area .card { width: 70px; height: 100px; font-size: 11px; }
+.community-area .card .card-center { font-size: 24px; }
+
+/* ===== MODAL ===== */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+  display: none; align-items: center; justify-content: center;
+  z-index: 1000;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: linear-gradient(180deg, #1a3a1a, #0d2610);
+  border: 2px solid rgba(212,175,55,0.5); border-radius: 14px;
+  max-width: 700px; width: 92%; max-height: 85vh;
+  overflow-y: auto; padding: 24px; position: relative;
+}
+.modal h2 {
+  color: #ffd700; margin-bottom: 14px;
+  text-align: center; font-size: 1.4em;
+}
+.modal h3 { color: #daa520; margin: 14px 0 6px; font-size: 1.05em; }
+.modal p, .modal li {
+  font-size: 0.9em; color: #ccc; line-height: 1.5;
+}
+.modal ul { padding-left: 20px; }
+.modal table {
+  width: 100%; border-collapse: collapse;
+  margin: 6px 0 10px; font-size: 0.85em;
+}
+.modal th {
+  background: rgba(212,175,55,0.15); color: #ffd700;
+  padding: 5px 8px; text-align: left;
+}
+.modal td {
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  color: #ccc;
+}
+.modal .close-btn {
+  position: absolute; top: 10px; right: 14px;
+  font-size: 1.5em; color: #aaa; cursor: pointer;
+  background: none; border: none;
+}
+.modal .close-btn:hover { color: #fff; }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1>WILD FIVE POKER</h1>
+  <div class="balance-display">Balance: <span id="balance">$1000</span></div>
+  <button class="btn-help" id="btnHelp" title="Rules and Pay Tables">?</button>
+</div>
+
+<div class="table-area">
+  <div class="section-label">Dealer</div>
+  <div class="hand-area" id="dealerHand"></div>
+  <div class="hand-name" id="dealerHandName"></div>
+
+  <div class="section-label">Community Cards</div>
+  <div class="community-area" id="communityCards"></div>
+
+  <div class="hand-name" id="playerHandName"></div>
+  <div class="hand-area" id="playerHand"></div>
+  <div class="section-label">Your Hand</div>
+
+  <div class="bet-display" id="betDisplay"></div>
+
+  <div class="message-area" id="messageArea">Place your bets and click Deal to begin.</div>
+
+  <div class="betting-panel" id="bettingPanel">
+    <div class="bet-group">
+      <label>Ante / Bonus</label>
+      <div class="bet-controls">
+        <button onclick="adjustBet('ante', -5)">-</button>
+        <div class="bet-amount" id="anteDisplay">$25</div>
+        <button onclick="adjustBet('ante', 5)">+</button>
+      </div>
+    </div>
+    <div class="bet-group">
+      <label>Wild 5 (optional)</label>
+      <div class="bet-controls">
+        <button onclick="adjustBet('wild5', -5)">-</button>
+        <div class="bet-amount" id="wild5Display">$0</div>
+        <button onclick="adjustBet('wild5', 5)">+</button>
+      </div>
+    </div>
+    <div class="bet-group">
+      <label>Wild 7 (optional)</label>
+      <div class="bet-controls">
+        <button onclick="adjustBet('wild7', -5)">-</button>
+        <div class="bet-amount" id="wild7Display">$0</div>
+        <button onclick="adjustBet('wild7', 5)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions" id="actions">
+    <button class="btn btn-deal" onclick="deal()">Deal</button>
+  </div>
+
+  <div class="results-panel" id="resultsPanel"></div>
+</div>
+
+<!-- Help Modal -->
+<div class="modal-overlay" id="helpModal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeHelp()">&times;</button>
+    <h2>Wild Five Poker Rules</h2>
+
+    <h3>Overview</h3>
+    <p>53-card deck (standard 52 + 1 Joker which is fully wild). Compete against the dealer.</p>
+
+    <h3>Bets</h3>
+    <ul>
+      <li><strong>Ante + Bonus</strong>: Equal mandatory bets.</li>
+      <li><strong>Play</strong>: 1x, 2x, or 3x Ante (after seeing your hand).</li>
+      <li><strong>Wild 5</strong>: Optional side bet on your initial 5 cards.</li>
+      <li><strong>Wild 7</strong>: Optional side bet on best 5 of your 5 + 2 community.</li>
+    </ul>
+
+    <h3>Game Flow</h3>
+    <ul>
+      <li>Place bets, receive 5 cards. Dealer gets 5 face-down + 2 community face-down.</li>
+      <li>Choose Fold (lose Ante+Bonus) or Play (1x/2x/3x).</li>
+      <li>If Play: keep all 5 OR discard exactly 1 card (community cards added, best 5 of 6 used).</li>
+      <li>Dealer reveals and plays by house rules, then hands compared.</li>
+    </ul>
+
+    <h3>Dealer Qualification</h3>
+    <p>Dealer needs a pair or better. If not qualified: Ante pushes, Play and Bonus still compared.</p>
+
+    <h3>Bonus Pay Table (must beat dealer)</h3>
+    <table>
+      <tr><th>Hand</th><th>Pays</th></tr>
+      <tr><td>Five of a Kind</td><td>100 to 1</td></tr>
+      <tr><td>Royal Flush</td><td>50 to 1</td></tr>
+      <tr><td>Straight Flush</td><td>10 to 1</td></tr>
+      <tr><td>Four of a Kind</td><td>5 to 1</td></tr>
+      <tr><td>Full House</td><td>3 to 1</td></tr>
+      <tr><td>Flush</td><td>2 to 1</td></tr>
+      <tr><td>Straight</td><td>1 to 1</td></tr>
+      <tr><td>Three of a Kind or less</td><td>Push</td></tr>
+    </table>
+
+    <h3>Wild 5 Pay Table (your 5 cards, independent)</h3>
+    <table>
+      <tr><th>Hand</th><th>Pays</th></tr>
+      <tr><td>Five of a Kind</td><td>1000 to 1</td></tr>
+      <tr><td>Royal Flush</td><td>500 to 1</td></tr>
+      <tr><td>Straight Flush</td><td>250 to 1</td></tr>
+      <tr><td>Four of a Kind</td><td>100 to 1</td></tr>
+      <tr><td>Full House</td><td>50 to 1</td></tr>
+      <tr><td>Flush</td><td>25 to 1</td></tr>
+      <tr><td>Straight</td><td>10 to 1</td></tr>
+      <tr><td>Three of a Kind</td><td>5 to 1</td></tr>
+      <tr><td>Two Pair</td><td>5 to 1</td></tr>
+      <tr><td>Pair or less</td><td>Lose</td></tr>
+    </table>
+
+    <h3>Wild 7 Pay Table (best 5 of 7, independent)</h3>
+    <table>
+      <tr><th>Hand</th><th>Pays</th></tr>
+      <tr><td>Five of a Kind</td><td>500 to 1</td></tr>
+      <tr><td>Royal Flush</td><td>250 to 1</td></tr>
+      <tr><td>Straight Flush</td><td>100 to 1</td></tr>
+      <tr><td>Four of a Kind</td><td>20 to 1</td></tr>
+      <tr><td>Full House</td><td>4 to 1</td></tr>
+      <tr><td>All other</td><td>Lose</td></tr>
+    </table>
+
+    <h3>Hand Rankings (high to low)</h3>
+    <p>Five of a Kind &gt; Royal Flush &gt; Straight Flush &gt; Four of a Kind &gt; Full House &gt; Flush &gt; Straight &gt; Three of a Kind &gt; Two Pair &gt; One Pair &gt; High Card</p>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  CONSTANTS
+// ============================================================
+const SUITS = ['s','h','d','c'];
+const SUIT_SYM = { s:'♠', h:'♥', d:'♦', c:'♣' };
+const SUIT_COL = { s:'black', h:'red', d:'red', c:'black' };
+const RANK_NAME = {2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A'};
+
+const HAND = {
+  HIGH_CARD:0, ONE_PAIR:1, TWO_PAIR:2, THREE_KIND:3,
+  STRAIGHT:4, FLUSH:5, FULL_HOUSE:6, FOUR_KIND:7,
+  STRAIGHT_FLUSH:8, ROYAL_FLUSH:9, FIVE_KIND:10
+};
+const HAND_NAMES = {
+  0:'High Card',1:'One Pair',2:'Two Pair',3:'Three of a Kind',
+  4:'Straight',5:'Flush',6:'Full House',7:'Four of a Kind',
+  8:'Straight Flush',9:'Royal Flush',10:'Five of a Kind'
+};
+
+// ============================================================
+//  GAME STATE
+// ============================================================
+let balance = 1000;
+let bets = { ante:25, bonus:25, play:0, wild5:0, wild7:0 };
+let gameState = 'BETTING';
+let deck = [];
+let playerCards = [];
+let dealerCards = [];
+let communityCards = [];
+let selectedDiscard = -1;
+
+// ============================================================
+//  DECK & SHUFFLE (crypto RNG + Fisher-Yates)
+// ============================================================
+function createDeck() {
+  const d = [];
+  for (const s of SUITS)
+    for (let r = 2; r <= 14; r++)
+      d.push({ rank:r, suit:s, isJoker:false });
+  d.push({ rank:0, suit:'joker', isJoker:true });
+  return d;
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  const rng = new Uint32Array(a.length);
+  crypto.getRandomValues(rng);
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rng[i] % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ============================================================
+//  CARD RENDERING
+// ============================================================
+function cardHTML(card, faceDown, extraClass) {
+  extraClass = extraClass || '';
+  if (faceDown) {
+    return '<div class="card face-down ' + extraClass + '"><div class="card-top"></div><div class="card-center"></div><div class="card-bottom"></div></div>';
+  }
+  if (card.isJoker) {
+    return '<div class="card joker-card ' + extraClass + '"><div class="card-top">JKR</div><div class="card-center">★</div><div class="card-bottom">JKR</div></div>';
+  }
+  var col = SUIT_COL[card.suit];
+  var sym = SUIT_SYM[card.suit];
+  var rn = RANK_NAME[card.rank];
+  return '<div class="card ' + col + ' ' + extraClass + '">' +
+    '<div class="card-top">' + rn + '<br>' + sym + '</div>' +
+    '<div class="card-center">' + sym + '</div>' +
+    '<div class="card-bottom">' + rn + '<br>' + sym + '</div></div>';
+}
+
+function renderCards(containerId, cards, faceDown, selectable) {
+  var el = document.getElementById(containerId);
+  el.innerHTML = '';
+  cards.forEach(function(c, i) {
+    var cls = '';
+    if (selectable) cls += 'selectable ';
+    if (selectable && selectedDiscard === i) cls += 'selected ';
+    cls += 'dealing';
+    var wrapper = document.createElement('div');
+    wrapper.innerHTML = cardHTML(c, faceDown, cls);
+    var cardEl = wrapper.firstElementChild;
+    cardEl.style.animationDelay = (i * 0.1) + 's';
+    if (selectable) {
+      (function(idx) {
+        cardEl.addEventListener('click', function() { toggleDiscard(idx); });
+      })(i);
+    }
+    el.appendChild(cardEl);
+  });
+}
+
+// Render cards face-down first, then flip them one at a time with a stagger delay
+function renderCardsWithFlip(containerId, cards, staggerMs, onComplete) {
+  staggerMs = staggerMs || 250;
+  var el = document.getElementById(containerId);
+  el.innerHTML = '';
+  var containers = [];
+  cards.forEach(function(c, i) {
+    // Outer flip container
+    var flipContainer = document.createElement('div');
+    flipContainer.className = 'card-flip-container';
+    var flipInner = document.createElement('div');
+    flipInner.className = 'card-flip-inner';
+
+    // Back face (card back)
+    var backFace = document.createElement('div');
+    backFace.className = 'card-flip-back';
+    flipInner.appendChild(backFace);
+
+    // Front face (actual card)
+    var frontFace = document.createElement('div');
+    frontFace.className = 'card-flip-front';
+    var tmp = document.createElement('div');
+    tmp.innerHTML = cardHTML(c, false, '');
+    var cardEl = tmp.firstElementChild;
+    cardEl.style.width = '100%';
+    cardEl.style.height = '100%';
+    frontFace.appendChild(cardEl);
+    flipInner.appendChild(frontFace);
+
+    flipContainer.appendChild(flipInner);
+    el.appendChild(flipContainer);
+    containers.push(flipInner);
+  });
+
+  // Stagger the flips
+  containers.forEach(function(inner, i) {
+    setTimeout(function() {
+      inner.classList.add('flipped');
+    }, i * staggerMs);
+  });
+
+  // Fire callback after all flips done
+  if (onComplete) {
+    setTimeout(onComplete, cards.length * staggerMs + 500);
+  }
+}
+
+function renderPlayerHand(selectable) { renderCards('playerHand', playerCards, false, selectable); }
+function renderDealerHand(reveal) { renderCards('dealerHand', dealerCards, !reveal, false); }
+function renderCommunity(reveal) {
+  var el = document.getElementById('communityCards');
+  el.innerHTML = '';
+  communityCards.forEach(function(c, i) {
+    var wrapper = document.createElement('div');
+    wrapper.innerHTML = cardHTML(c, !reveal, 'dealing');
+    var cardEl = wrapper.firstElementChild;
+    cardEl.style.animationDelay = (i * 0.08) + 's';
+    el.appendChild(cardEl);
+  });
+}
+
+// ============================================================
+//  HAND EVALUATION  (the hard part)
+// ============================================================
+
+// Evaluate a natural (no wild) 5-card hand
+function evaluateNatural(cards) {
+  var ranks = cards.map(function(c){ return c.rank; }).sort(function(a,b){ return b - a; });
+  var suits = cards.map(function(c){ return c.suit; });
+
+  var isFlush = suits[0] === suits[1] && suits[1] === suits[2] && suits[2] === suits[3] && suits[3] === suits[4];
+
+  // Check straight
+  var unique = [];
+  var seen = {};
+  for (var i = 0; i < ranks.length; i++) {
+    if (!seen[ranks[i]]) { unique.push(ranks[i]); seen[ranks[i]] = true; }
+  }
+  unique.sort(function(a,b){ return b - a; });
+
+  var isStraight = false;
+  var straightHigh = 0;
+  if (unique.length === 5) {
+    if (unique[0] - unique[4] === 4) {
+      isStraight = true;
+      straightHigh = unique[0];
+    } else if (unique[0] === 14 && unique[1] === 5 && unique[2] === 4 && unique[3] === 3 && unique[4] === 2) {
+      isStraight = true;
+      straightHigh = 5; // wheel
+    }
+  }
+
+  // Count ranks
+  var counts = {};
+  for (var i = 0; i < ranks.length; i++) counts[ranks[i]] = (counts[ranks[i]] || 0) + 1;
+  var groups = [];
+  for (var r in counts) groups.push({ rank: parseInt(r), count: counts[r] });
+  groups.sort(function(a,b){ return b.count - a.count || b.rank - a.rank; });
+
+  if (isFlush && isStraight) {
+    if (straightHigh === 14) return { rank: HAND.ROYAL_FLUSH, kickers:[14], name:'Royal Flush' };
+    return { rank: HAND.STRAIGHT_FLUSH, kickers:[straightHigh], name:'Straight Flush' };
+  }
+  if (groups[0].count === 4) {
+    return { rank: HAND.FOUR_KIND, kickers:[groups[0].rank, groups[1].rank], name:'Four of a Kind' };
+  }
+  if (groups[0].count === 3 && groups.length === 2) {
+    return { rank: HAND.FULL_HOUSE, kickers:[groups[0].rank, groups[1].rank], name:'Full House' };
+  }
+  if (isFlush) {
+    return { rank: HAND.FLUSH, kickers:ranks.slice(), name:'Flush' };
+  }
+  if (isStraight) {
+    return { rank: HAND.STRAIGHT, kickers:[straightHigh], name:'Straight' };
+  }
+  if (groups[0].count === 3) {
+    var kicks = groups.filter(function(g){return g.count===1;}).map(function(g){return g.rank;}).sort(function(a,b){return b-a;});
+    return { rank: HAND.THREE_KIND, kickers:[groups[0].rank].concat(kicks), name:'Three of a Kind' };
+  }
+  var pairGroups = groups.filter(function(g){return g.count===2;});
+  if (pairGroups.length === 2) {
+    var pairRanks = pairGroups.map(function(g){return g.rank;}).sort(function(a,b){return b-a;});
+    var kick = groups.find(function(g){return g.count===1;}).rank;
+    return { rank: HAND.TWO_PAIR, kickers:[pairRanks[0], pairRanks[1], kick], name:'Two Pair' };
+  }
+  if (groups[0].count === 2) {
+    var kicks = groups.filter(function(g){return g.count===1;}).map(function(g){return g.rank;}).sort(function(a,b){return b-a;});
+    return { rank: HAND.ONE_PAIR, kickers:[groups[0].rank].concat(kicks), name:'One Pair' };
+  }
+  return { rank: HAND.HIGH_CARD, kickers:ranks.slice(), name:'High Card' };
+}
+
+// Check if sorted unique ranks can form a straight with N wilds
+function findBestStraight(uniqueRanks, wilds) {
+  // Try every possible 5-card straight window, highest first
+  for (var high = 14; high >= 5; high--) {
+    var needed;
+    if (high === 5) {
+      // A-2-3-4-5 (ace-low)
+      var target = [14,5,4,3,2];
+      var present = 0;
+      for (var j = 0; j < target.length; j++) {
+        if (uniqueRanks.indexOf(target[j]) >= 0) present++;
+      }
+      needed = 5 - present;
+    } else {
+      var present = 0;
+      for (var r = high; r > high - 5; r--) {
+        if (uniqueRanks.indexOf(r) >= 0) present++;
+      }
+      needed = 5 - present;
+    }
+    if (needed <= wilds) return high;
+  }
+  return 0;
+}
+
+// Check if ranks of a single suit can form a straight flush with wilds
+function findBestStraightFlush(suitRanks, wilds) {
+  var unique = [];
+  var seen = {};
+  for (var i = 0; i < suitRanks.length; i++) {
+    if (!seen[suitRanks[i]]) { unique.push(suitRanks[i]); seen[suitRanks[i]] = true; }
+  }
+  for (var high = 14; high >= 5; high--) {
+    var needed;
+    if (high === 5) {
+      var target = [14,5,4,3,2];
+      var present = 0;
+      for (var j = 0; j < target.length; j++) {
+        if (unique.indexOf(target[j]) >= 0) present++;
+      }
+      needed = 5 - present;
+    } else {
+      var present = 0;
+      for (var r = high; r > high - 5; r--) {
+        if (unique.indexOf(r) >= 0) present++;
+      }
+      needed = 5 - present;
+    }
+    if (needed <= wilds) return high;
+  }
+  return 0;
+}
+
+// Evaluate a 5-card hand that contains exactly 1 joker (wild)
+function evaluateWithWild(nonJokers) {
+  // nonJokers has exactly 4 cards; the 5th is a joker
+  var ranks = nonJokers.map(function(c){return c.rank;}).sort(function(a,b){return b-a;});
+  var suits = nonJokers.map(function(c){return c.suit;});
+
+  // Rank counts
+  var counts = {};
+  for (var i = 0; i < ranks.length; i++) counts[ranks[i]] = (counts[ranks[i]] || 0) + 1;
+  var groups = [];
+  for (var r in counts) groups.push({ rank: parseInt(r), count: counts[r] });
+  groups.sort(function(a,b){ return b.count - a.count || b.rank - a.rank; });
+  var maxCount = groups[0].count;
+
+  // Suit counts
+  var suitCounts = {};
+  for (var i = 0; i < suits.length; i++) suitCounts[suits[i]] = (suitCounts[suits[i]] || 0) + 1;
+  var maxSuitCount = 0;
+  var flushSuit = null;
+  for (var s in suitCounts) {
+    if (suitCounts[s] > maxSuitCount) { maxSuitCount = suitCounts[s]; flushSuit = s; }
+  }
+
+  // 1. Five of a kind: 4 of same rank + wild
+  if (maxCount === 4) {
+    return { rank: HAND.FIVE_KIND, kickers:[groups[0].rank], name:'Five of a Kind' };
+  }
+
+  // 2. Royal/straight flush: need 4 same-suit cards that form part of a straight
+  if (maxSuitCount === 4) {
+    var flushRanks = nonJokers.filter(function(c){return c.suit===flushSuit;}).map(function(c){return c.rank;});
+    var sfHigh = findBestStraightFlush(flushRanks, 1);
+    if (sfHigh > 0) {
+      if (sfHigh === 14) return { rank: HAND.ROYAL_FLUSH, kickers:[14], name:'Royal Flush' };
+      return { rank: HAND.STRAIGHT_FLUSH, kickers:[sfHigh], name:'Straight Flush' };
+    }
+  }
+
+  // 3. Four of a kind: 3 of same + wild
+  if (maxCount === 3) {
+    var quadRank = groups[0].rank;
+    var kick = groups.length > 1 ? groups[1].rank : 0;
+    return { rank: HAND.FOUR_KIND, kickers:[quadRank, kick], name:'Four of a Kind' };
+  }
+
+  // 4. Check flush (4 same suit, wild fills 5th) and straight possibilities
+  var canFlush = (maxSuitCount === 4);
+  var uniqueRanks = [];
+  var seenR = {};
+  for (var i = 0; i < ranks.length; i++) {
+    if (!seenR[ranks[i]]) { uniqueRanks.push(ranks[i]); seenR[ranks[i]] = true; }
+  }
+  uniqueRanks.sort(function(a,b){return b-a;});
+  var straightHigh = findBestStraight(uniqueRanks, 1);
+  var canStraight = straightHigh > 0;
+
+  // 5. Full house: two pair + wild becomes trips of higher pair
+  var pairGroups = groups.filter(function(g){return g.count===2;});
+  if (pairGroups.length === 2) {
+    var prs = pairGroups.map(function(g){return g.rank;}).sort(function(a,b){return b-a;});
+    return { rank: HAND.FULL_HOUSE, kickers:[prs[0], prs[1]], name:'Full House' };
+  }
+
+  // 6. Flush beats straight
+  if (canFlush) {
+    // Wild becomes ace of flush suit (or next best)
+    var flushRanks = nonJokers.filter(function(c){return c.suit===flushSuit;}).map(function(c){return c.rank;}).sort(function(a,b){return b-a;});
+    // Add ace as wild fill; if ace already present, add next highest
+    var wildRank = 14;
+    while (flushRanks.indexOf(wildRank) >= 0 && wildRank > 2) wildRank--;
+    var kickers = flushRanks.slice();
+    kickers.push(wildRank);
+    kickers.sort(function(a,b){return b-a;});
+    return { rank: HAND.FLUSH, kickers:kickers.slice(0,5), name:'Flush' };
+  }
+
+  if (canStraight) {
+    return { rank: HAND.STRAIGHT, kickers:[straightHigh], name:'Straight' };
+  }
+
+  // 7. Three of a kind: pair + wild
+  if (maxCount === 2) {
+    var tripRank = groups[0].rank;
+    var kicks = groups.filter(function(g){return g.count===1;}).map(function(g){return g.rank;}).sort(function(a,b){return b-a;});
+    return { rank: HAND.THREE_KIND, kickers:[tripRank].concat(kicks), name:'Three of a Kind' };
+  }
+
+  // 8. One pair: all singletons + wild pairs with highest
+  var pairRank = ranks[0]; // highest card
+  var otherKicks = ranks.slice(1).sort(function(a,b){return b-a;});
+  return { rank: HAND.ONE_PAIR, kickers:[pairRank].concat(otherKicks), name:'One Pair' };
+}
+
+// Main evaluator: dispatches based on joker presence
+function evaluateHand(cards) {
+  var hasJoker = false;
+  var nonJokers = [];
+  for (var i = 0; i < cards.length; i++) {
+    if (cards[i].isJoker) hasJoker = true;
+    else nonJokers.push(cards[i]);
+  }
+  if (!hasJoker) return evaluateNatural(cards);
+  return evaluateWithWild(nonJokers);
+}
+
+// Compare two evaluated hands: >0 means a wins, <0 means b wins, 0 tie
+function compareHands(a, b) {
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  var len = Math.max(a.kickers.length, b.kickers.length);
+  for (var i = 0; i < len; i++) {
+    var ak = i < a.kickers.length ? a.kickers[i] : 0;
+    var bk = i < b.kickers.length ? b.kickers[i] : 0;
+    if (ak !== bk) return ak - bk;
+  }
+  return 0;
+}
+
+// Generate all C(n,k) combinations
+function combinations(arr, k) {
+  var result = [];
+  function helper(start, combo) {
+    if (combo.length === k) { result.push(combo.slice()); return; }
+    for (var i = start; i < arr.length; i++) {
+      combo.push(arr[i]);
+      helper(i + 1, combo);
+      combo.pop();
+    }
+  }
+  helper(0, []);
+  return result;
+}
+
+// Best 5 of N cards
+function bestFiveOf(cards) {
+  var combos = combinations(cards, 5);
+  var best = null;
+  var bestEval = null;
+  for (var i = 0; i < combos.length; i++) {
+    var ev = evaluateHand(combos[i]);
+    if (!bestEval || compareHands(ev, bestEval) > 0) {
+      bestEval = ev;
+      best = combos[i];
+    }
+  }
+  return { cards: best, eval: bestEval };
+}
+
+// ============================================================
+//  DEALER HOUSE WAY
+// ============================================================
+function dealerHouseWay(hand) {
+  var ev = evaluateHand(hand);
+
+  // Pat hand (straight or better): stand
+  if (ev.rank >= HAND.STRAIGHT) return { keep: true };
+
+  // Gather info about the hand
+  var hasJoker = false;
+  var nonJokerCards = [];
+  for (var i = 0; i < hand.length; i++) {
+    if (hand[i].isJoker) hasJoker = true;
+    else nonJokerCards.push(hand[i]);
+  }
+
+  var counts = {};
+  for (var i = 0; i < nonJokerCards.length; i++) {
+    var r = nonJokerCards[i].rank;
+    counts[r] = (counts[r] || 0) + 1;
+  }
+
+  // Find lowest singleton index (in original hand array)
+  function lowestSingletonIdx() {
+    var minIdx = -1;
+    for (var i = 0; i < hand.length; i++) {
+      if (hand[i].isJoker) continue;
+      if (counts[hand[i].rank] === 1) {
+        if (minIdx === -1 || hand[i].rank < hand[minIdx].rank) minIdx = i;
+      }
+    }
+    return minIdx;
+  }
+
+  // Find lowest non-joker card index
+  function lowestCardIdx() {
+    var minIdx = -1;
+    for (var i = 0; i < hand.length; i++) {
+      if (hand[i].isJoker) continue;
+      if (minIdx === -1 || hand[i].rank < hand[minIdx].rank) minIdx = i;
+    }
+    return minIdx;
+  }
+
+  // Two pair / three of a kind / four of a kind: discard lowest singleton
+  if (ev.rank === HAND.TWO_PAIR || ev.rank === HAND.THREE_KIND || ev.rank === HAND.FOUR_KIND) {
+    var idx = lowestSingletonIdx();
+    if (idx >= 0) return { discardIndex: idx };
+    return { keep: true };
+  }
+
+  // Check four to a flush
+  var suitCounts = {};
+  for (var i = 0; i < hand.length; i++) {
+    if (hand[i].isJoker) continue;
+    suitCounts[hand[i].suit] = (suitCounts[hand[i].suit] || 0) + 1;
+  }
+  var fourFlushSuit = null;
+  for (var s in suitCounts) {
+    var effective = suitCounts[s] + (hasJoker ? 1 : 0);
+    if (effective >= 4 && suitCounts[s] >= 3) {
+      fourFlushSuit = s;
+      break;
+    }
+  }
+  // Prefer actual 4 of one suit
+  for (var s in suitCounts) {
+    if (suitCounts[s] >= 4) { fourFlushSuit = s; break; }
+  }
+
+  if (fourFlushSuit) {
+    // Discard lowest card not of the flush suit (and not joker)
+    var minIdx = -1;
+    for (var i = 0; i < hand.length; i++) {
+      if (hand[i].isJoker) continue;
+      if (hand[i].suit !== fourFlushSuit) {
+        if (minIdx === -1 || hand[i].rank < hand[minIdx].rank) minIdx = i;
+      }
+    }
+    if (minIdx >= 0) return { discardIndex: minIdx };
+  }
+
+  // Otherwise: discard lowest singleton (or lowest card)
+  var idx = lowestSingletonIdx();
+  if (idx >= 0) return { discardIndex: idx };
+  idx = lowestCardIdx();
+  if (idx >= 0) return { discardIndex: idx };
+  return { keep: true };
+}
+
+// ============================================================
+//  BET ADJUSTMENTS
+// ============================================================
+function adjustBet(type, delta) {
+  if (gameState !== 'BETTING') return;
+  if (type === 'ante') {
+    bets.ante = Math.max(5, Math.min(100, bets.ante + delta));
+    bets.bonus = bets.ante;
+    document.getElementById('anteDisplay').textContent = '$' + bets.ante;
+  } else if (type === 'wild5') {
+    bets.wild5 = Math.max(0, Math.min(100, bets.wild5 + delta));
+    document.getElementById('wild5Display').textContent = '$' + bets.wild5;
+  } else if (type === 'wild7') {
+    bets.wild7 = Math.max(0, Math.min(100, bets.wild7 + delta));
+    document.getElementById('wild7Display').textContent = '$' + bets.wild7;
+  }
+}
+
+// ============================================================
+//  CHIP DISPLAY
+// ============================================================
+function chipHTML(label, amount, cls) {
+  return '<div class="chip"><div class="chip-icon ' + cls + '">$' + amount + '</div>' +
+    '<div class="chip-label">' + label + '</div></div>';
+}
+
+function renderBetChips() {
+  var el = document.getElementById('betDisplay');
+  var html = chipHTML('Ante', bets.ante, 'chip-ante');
+  html += chipHTML('Bonus', bets.bonus, 'chip-bonus');
+  if (bets.play > 0) html += chipHTML('Play', bets.play, 'chip-play');
+  if (bets.wild5 > 0) html += chipHTML('Wild 5', bets.wild5, 'chip-wild5');
+  if (bets.wild7 > 0) html += chipHTML('Wild 7', bets.wild7, 'chip-wild7');
+  el.innerHTML = html;
+}
+
+// ============================================================
+//  ACTION BUTTONS
+// ============================================================
+function showActions(acts) {
+  var el = document.getElementById('actions');
+  el.innerHTML = '';
+  for (var i = 0; i < acts.length; i++) {
+    var a = acts[i];
+    var btn = '';
+    switch (a) {
+      case 'deal':
+        btn = '<button class="btn btn-deal" onclick="deal()">Deal</button>'; break;
+      case 'fold':
+        btn = '<button class="btn btn-fold" onclick="fold()">Fold</button>'; break;
+      case 'play1':
+        btn = '<button class="btn btn-play" onclick="play(1)">Play 1x ($' + bets.ante + ')</button>'; break;
+      case 'play2':
+        btn = '<button class="btn btn-play" onclick="play(2)">Play 2x ($' + (bets.ante*2) + ')</button>'; break;
+      case 'play3':
+        btn = '<button class="btn btn-play" onclick="play(3)">Play 3x ($' + (bets.ante*3) + ')</button>'; break;
+      case 'keep':
+        btn = '<button class="btn btn-confirm" onclick="keepAll()">Keep All Cards</button>'; break;
+      case 'confirmDiscard':
+        btn = '<button class="btn btn-fold" onclick="confirmDiscard()">Discard Selected</button>'; break;
+      case 'next':
+        btn = '<button class="btn btn-next" onclick="newHand()">New Hand</button>'; break;
+    }
+    el.innerHTML += btn;
+  }
+}
+
+// ============================================================
+//  UI HELPERS
+// ============================================================
+function setMessage(html) { document.getElementById('messageArea').innerHTML = html; }
+function updateBalance() { document.getElementById('balance').textContent = '$' + balance; }
+
+function showResults(results, total) {
+  var el = document.getElementById('resultsPanel');
+  var html = '';
+  for (var i = 0; i < results.length; i++) {
+    var r = results[i];
+    var cls = r.value > 0 ? 'positive' : r.value < 0 ? 'negative' : 'push';
+    var valText = r.value > 0 ? '+$' + r.value : r.value < 0 ? '-$' + Math.abs(r.value) : 'Push';
+    html += '<div class="result-row"><span class="label">' + r.label + '</span><span class="value ' + cls + '">' + valText + '</span></div>';
+  }
+  var totalCls = total > 0 ? 'positive' : total < 0 ? 'negative' : 'push';
+  var totalText = total > 0 ? '+$' + total : total < 0 ? '-$' + Math.abs(total) : '$0';
+  html += '<div class="result-total"><span>Net Result</span><span class="value ' + totalCls + '">' + totalText + '</span></div>';
+  el.innerHTML = html;
+  el.classList.add('show');
+}
+
+// ============================================================
+//  DEAL
+// ============================================================
+function deal() {
+  var totalInitialBet = bets.ante + bets.bonus + bets.wild5 + bets.wild7;
+  if (totalInitialBet > balance) {
+    setMessage('Not enough balance! Lower your bets.');
+    return;
+  }
+  if (bets.ante < 5) {
+    setMessage('Minimum ante is $5.');
+    return;
+  }
+
+  // Deduct initial bets from balance
+  balance -= totalInitialBet;
+  updateBalance();
+
+  deck = shuffle(createDeck());
+  playerCards = deck.splice(0, 5);
+  dealerCards = deck.splice(0, 5);
+  communityCards = deck.splice(0, 2);
+  selectedDiscard = -1;
+
+  gameState = 'DEALING'; // lock UI during animation
+
+  renderDealerHand(false); // dealer stays face-down
+  renderCommunity(false);  // community stays face-down
+  renderBetChips();
+
+  document.getElementById('playerHandName').textContent = '';
+  document.getElementById('dealerHandName').textContent = '';
+  document.getElementById('bettingPanel').classList.add('hidden');
+  document.getElementById('resultsPanel').classList.remove('show');
+
+  setMessage('Dealing...');
+  showActions([]); // no buttons during deal animation
+
+  // Flip player cards one at a time
+  renderCardsWithFlip('playerHand', playerCards, 250, function() {
+    gameState = 'PLAYER_DECISION';
+    var pEval = evaluateHand(playerCards);
+    document.getElementById('playerHandName').textContent = pEval.name;
+    setMessage('Your hand: <span class="highlight">' + pEval.name + '</span>. Choose Play (1x/2x/3x) or Fold.');
+
+    // Only show play options player can afford
+    var acts = ['fold'];
+    if (bets.ante <= balance) acts.push('play1');
+    if (bets.ante * 2 <= balance) acts.push('play2');
+    if (bets.ante * 3 <= balance) acts.push('play3');
+    showActions(acts);
+  });
+}
+
+// ============================================================
+//  FOLD
+// ============================================================
+function fold() {
+  gameState = 'SHOWDOWN';
+  showActions([]);
+
+  // Flip dealer cards, then community, then show results
+  renderCardsWithFlip('dealerHand', dealerCards, 250, function() {
+    var dEval = evaluateHand(dealerCards);
+    document.getElementById('dealerHandName').textContent = dEval.name;
+
+    renderCardsWithFlip('communityCards', communityCards, 250, function() {
+      var results = [];
+      var netTotal = 0;
+
+      results.push({ label:'Ante', value: -bets.ante });
+      results.push({ label:'Bonus', value: -bets.bonus });
+      netTotal -= (bets.ante + bets.bonus);
+
+      resolveWildBets(results);
+      for (var i = 2; i < results.length; i++) netTotal += results[i].value;
+
+      updateBalance();
+      setMessage('<span class="lose">You folded.</span> Ante and Bonus forfeited.');
+      showResults(results, netTotal);
+      showActions(['next']);
+    });
+  });
+}
+
+// ============================================================
+//  PLAY
+// ============================================================
+function play(multiplier) {
+  bets.play = bets.ante * multiplier;
+  if (bets.play > balance) {
+    setMessage('Not enough balance for ' + multiplier + 'x Play bet!');
+    return;
+  }
+  balance -= bets.play;
+  updateBalance();
+  renderBetChips();
+
+  gameState = 'DISCARD_DECISION';
+  selectedDiscard = -1;
+  renderPlayerHand(true);
+  setMessage('Click a card to select it for discard, or keep all cards.');
+  showActions(['keep']);
+}
+
+function toggleDiscard(idx) {
+  if (gameState !== 'DISCARD_DECISION') return;
+  selectedDiscard = (selectedDiscard === idx) ? -1 : idx;
+  renderPlayerHand(true);
+  if (selectedDiscard >= 0) {
+    showActions(['keep', 'confirmDiscard']);
+  } else {
+    showActions(['keep']);
+  }
+}
+
+function keepAll() {
+  selectedDiscard = -1;
+  resolveShowdown();
+}
+
+function confirmDiscard() {
+  if (selectedDiscard < 0) return;
+  resolveShowdown();
+}
+
+// ============================================================
+//  WILD BET RESOLUTION (independent of main outcome)
+// ============================================================
+function resolveWildBets(results) {
+  // Wild 5: player's original 5 cards
+  if (bets.wild5 > 0) {
+    var w5Eval = evaluateHand(playerCards);
+    var w5Mult = getWild5Multiplier(w5Eval.rank);
+    if (w5Mult > 0) {
+      var win = bets.wild5 * w5Mult;
+      balance += win + bets.wild5; // return bet + winnings
+      results.push({ label:'Wild 5 (' + w5Eval.name + ')', value: win });
+    } else {
+      // Bet already deducted
+      results.push({ label:'Wild 5', value: -bets.wild5 });
+    }
+  }
+
+  // Wild 7: best 5 of player's 5 + 2 community
+  if (bets.wild7 > 0) {
+    var pool7 = playerCards.concat(communityCards);
+    var best7 = bestFiveOf(pool7);
+    var w7Mult = getWild7Multiplier(best7.eval.rank);
+    if (w7Mult > 0) {
+      var win = bets.wild7 * w7Mult;
+      balance += win + bets.wild7;
+      results.push({ label:'Wild 7 (' + best7.eval.name + ')', value: win });
+    } else {
+      results.push({ label:'Wild 7', value: -bets.wild7 });
+    }
+  }
+}
+
+function getWild5Multiplier(rank) {
+  switch (rank) {
+    case HAND.FIVE_KIND:       return 1000;
+    case HAND.ROYAL_FLUSH:     return 500;
+    case HAND.STRAIGHT_FLUSH:  return 250;
+    case HAND.FOUR_KIND:       return 100;
+    case HAND.FULL_HOUSE:      return 50;
+    case HAND.FLUSH:           return 25;
+    case HAND.STRAIGHT:        return 10;
+    case HAND.THREE_KIND:      return 5;
+    case HAND.TWO_PAIR:        return 5;
+    default:                   return 0;
+  }
+}
+
+function getWild7Multiplier(rank) {
+  switch (rank) {
+    case HAND.FIVE_KIND:       return 500;
+    case HAND.ROYAL_FLUSH:     return 250;
+    case HAND.STRAIGHT_FLUSH:  return 100;
+    case HAND.FOUR_KIND:       return 20;
+    case HAND.FULL_HOUSE:      return 4;
+    default:                   return 0;
+  }
+}
+
+function getBonusMultiplier(rank) {
+  switch (rank) {
+    case HAND.FIVE_KIND:       return 100;
+    case HAND.ROYAL_FLUSH:     return 50;
+    case HAND.STRAIGHT_FLUSH:  return 10;
+    case HAND.FOUR_KIND:       return 5;
+    case HAND.FULL_HOUSE:      return 3;
+    case HAND.FLUSH:           return 2;
+    case HAND.STRAIGHT:        return 1;
+    default:                   return 0; // push (returned)
+  }
+}
+
+// ============================================================
+//  SHOWDOWN
+// ============================================================
+function resolveShowdown() {
+  gameState = 'SHOWDOWN';
+
+  // Determine player's final hand and best 5 cards
+  var playerFinalEval;
+  var playerShowCards; // always exactly 5 cards to display
+  if (selectedDiscard >= 0) {
+    var remaining = [];
+    for (var i = 0; i < playerCards.length; i++) {
+      if (i !== selectedDiscard) remaining.push(playerCards[i]);
+    }
+    var pool = remaining.concat(communityCards);
+    var best = bestFiveOf(pool);
+    playerFinalEval = best.eval;
+    playerShowCards = best.cards; // best 5 of 6
+  } else {
+    playerFinalEval = evaluateHand(playerCards);
+    playerShowCards = playerCards;
+  }
+
+  // Dealer plays house way
+  var dealerDecision = dealerHouseWay(dealerCards);
+  var dealerFinalEval;
+  var dealerShowCards;
+  if (dealerDecision.keep) {
+    dealerFinalEval = evaluateHand(dealerCards);
+    dealerShowCards = dealerCards;
+  } else {
+    var dRemaining = [];
+    for (var i = 0; i < dealerCards.length; i++) {
+      if (i !== dealerDecision.discardIndex) dRemaining.push(dealerCards[i]);
+    }
+    var dPool = dRemaining.concat(communityCards);
+    var dBest = bestFiveOf(dPool);
+    dealerFinalEval = dBest.eval;
+    dealerShowCards = dBest.cards; // best 5 of 6
+  }
+
+  // Hide actions during animation
+  showActions([]);
+
+  // Show player's best 5 cards (no flip needed, player already saw them)
+  renderCards('playerHand', playerShowCards, false, false);
+  document.getElementById('playerHandName').textContent = playerFinalEval.name;
+
+  // Flip dealer cards one at a time
+  renderCardsWithFlip('dealerHand', dealerShowCards, 300, function() {
+    document.getElementById('dealerHandName').textContent = dealerFinalEval.name;
+
+    // Then flip community cards
+    renderCardsWithFlip('communityCards', communityCards, 300, function() {
+      // Now resolve bets and show results
+      finishShowdown(playerFinalEval, dealerFinalEval);
+    });
+  });
+}
+
+function finishShowdown(playerFinalEval, dealerFinalEval) {
+  // Compare hands
+  var dealerQualifies = dealerFinalEval.rank >= HAND.ONE_PAIR;
+  var comparison = compareHands(playerFinalEval, dealerFinalEval);
+
+  var results = [];
+  var netTotal = 0;
+
+  // --- ANTE ---
+  if (!dealerQualifies) {
+    // Ante pushes: return it
+    balance += bets.ante;
+    results.push({ label:'Ante (dealer no qualify)', value: 0 });
+  } else if (comparison > 0) {
+    // Player wins ante
+    balance += bets.ante * 2;
+    results.push({ label:'Ante', value: bets.ante });
+    netTotal += bets.ante;
+  } else if (comparison === 0) {
+    // Push
+    balance += bets.ante;
+    results.push({ label:'Ante (push)', value: 0 });
+  } else {
+    // Player loses ante (already deducted)
+    results.push({ label:'Ante', value: -bets.ante });
+    netTotal -= bets.ante;
+  }
+
+  // --- PLAY ---
+  if (comparison > 0) {
+    balance += bets.play * 2;
+    results.push({ label:'Play', value: bets.play });
+    netTotal += bets.play;
+  } else if (comparison === 0) {
+    balance += bets.play;
+    results.push({ label:'Play (push)', value: 0 });
+  } else {
+    results.push({ label:'Play', value: -bets.play });
+    netTotal -= bets.play;
+  }
+
+  // --- BONUS ---
+  if (comparison > 0) {
+    var bonusMult = getBonusMultiplier(playerFinalEval.rank);
+    if (bonusMult > 0) {
+      var bonusWin = bets.bonus * bonusMult;
+      balance += bonusWin + bets.bonus;
+      results.push({ label:'Bonus (' + playerFinalEval.name + ')', value: bonusWin });
+      netTotal += bonusWin;
+    } else {
+      // Three of a kind or less: push (return bet)
+      balance += bets.bonus;
+      results.push({ label:'Bonus (push)', value: 0 });
+    }
+  } else if (comparison === 0) {
+    balance += bets.bonus;
+    results.push({ label:'Bonus (push)', value: 0 });
+  } else {
+    results.push({ label:'Bonus', value: -bets.bonus });
+    netTotal -= bets.bonus;
+  }
+
+  // --- WILD BETS ---
+  resolveWildBets(results);
+  // Sum up wild bet results
+  for (var i = 3; i < results.length; i++) {
+    netTotal += results[i].value;
+  }
+
+  updateBalance();
+
+  // Build message
+  var msg = '';
+  if (!dealerQualifies) msg += 'Dealer does not qualify (needs pair+). ';
+  if (comparison > 0) {
+    msg += '<span class="win">You win!</span> ' + playerFinalEval.name + ' beats ' + dealerFinalEval.name + '.';
+  } else if (comparison === 0) {
+    msg += '<span class="highlight">Push!</span> Both have ' + playerFinalEval.name + '.';
+  } else {
+    msg += '<span class="lose">Dealer wins.</span> ' + dealerFinalEval.name + ' beats ' + playerFinalEval.name + '.';
+  }
+  setMessage(msg);
+  showResults(results, netTotal);
+  showActions(['next']);
+}
+
+// ============================================================
+//  NEW HAND
+// ============================================================
+function newHand() {
+  gameState = 'BETTING';
+  selectedDiscard = -1;
+  bets.play = 0;
+
+  document.getElementById('playerHand').innerHTML = '';
+  document.getElementById('dealerHand').innerHTML = '';
+  document.getElementById('communityCards').innerHTML = '';
+  document.getElementById('playerHandName').textContent = '';
+  document.getElementById('dealerHandName').textContent = '';
+  document.getElementById('betDisplay').innerHTML = '';
+  document.getElementById('resultsPanel').classList.remove('show');
+  document.getElementById('bettingPanel').classList.remove('hidden');
+
+  // Adjust bets if balance is low
+  if (balance < bets.ante * 2 + bets.wild5 + bets.wild7) {
+    bets.wild5 = 0;
+    bets.wild7 = 0;
+    document.getElementById('wild5Display').textContent = '$0';
+    document.getElementById('wild7Display').textContent = '$0';
+  }
+  if (balance < bets.ante * 2) {
+    bets.ante = Math.max(5, Math.floor(balance / 2 / 5) * 5);
+    bets.bonus = bets.ante;
+    document.getElementById('anteDisplay').textContent = '$' + bets.ante;
+  }
+
+  if (balance <= 0) {
+    balance = 1000;
+    bets.ante = 25;
+    bets.bonus = 25;
+    bets.wild5 = 0;
+    bets.wild7 = 0;
+    document.getElementById('anteDisplay').textContent = '$25';
+    document.getElementById('wild5Display').textContent = '$0';
+    document.getElementById('wild7Display').textContent = '$0';
+    updateBalance();
+    setMessage('Out of chips! Balance reset to $1000. Place your bets.');
+  } else {
+    setMessage('Place your bets and click Deal to begin.');
+  }
+
+  showActions(['deal']);
+}
+
+// ============================================================
+//  HELP MODAL
+// ============================================================
+document.getElementById('btnHelp').addEventListener('click', function() {
+  document.getElementById('helpModal').classList.add('show');
+});
+function closeHelp() {
+  document.getElementById('helpModal').classList.remove('show');
+}
+document.getElementById('helpModal').addEventListener('click', function(e) {
+  if (e.target === document.getElementById('helpModal')) closeHelp();
+});
+
+// ============================================================
+//  INIT
+// ============================================================
+showActions(['deal']);
+</script>
+</body>
+</html>    results.push({ label:'Bo
